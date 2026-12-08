@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>arvirmdn.botv0.1</title>
+  <meta name="description" content="Bot WhatsApp arvirmdn. Jadikan nomormu bot dalam hitungan detik.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><div class="wrap"><span class="brand">arvirmdn.botv0.1</span></div></header>
+
+  <main class="wrap">
+    <section class="view" id="v-home">
+      <h1>Bot WhatsApp buatan arvirmdn</h1>
+      <p class="lead">Tautkan nomor WhatsApp-mu lewat kode pairing, dan nomor itu langsung jadi bot.</p>
+      <a class="btn" href="#jadibot">Jadi Bot sekarang</a>
+      <div class="steps">
+        <div class="card"><b>1.</b> Buka menu Jadi Bot dan masukkan nomor WhatsApp-mu.</div>
+        <div class="card"><b>2.</b> Salin kode pairing yang muncul.</div>
+        <div class="card"><b>3.</b> Masukkan kode itu di WhatsApp, lewat Perangkat tertaut.</div>
+      </div>
+    </section>
+
+    <section class="view" id="v-jadibot">
+      <h1>Jadi Bot</h1>
+      <p class="lead">Masukkan nomor WhatsApp-mu untuk mendapat kode pairing.</p>
+      <div class="card">
+        <label for="number">Nomor WhatsApp</label>
+        <input id="number" type="tel" inputmode="numeric" placeholder="628123456789" autocomplete="off">
+        <p class="hint">Boleh diawali 08 atau 62. Hanya angka.</p>
+        <button class="btn" id="go">Dapatkan kode</button>
+        <div id="error"></div>
+      </div>
+      <div class="card" id="result">
+        <div>Kode pairing kamu</div>
+        <div id="code"></div>
+        <p class="hint">Kode berlaku sekitar 3 menit.</p>
+        <ol>
+          <li>Buka WhatsApp di HP.</li>
+          <li>Masuk ke Pengaturan, lalu Perangkat tertaut.</li>
+          <li>Pilih Tautkan perangkat, lalu Tautkan dengan nomor telepon.</li>
+          <li>Masukkan kode di atas.</li>
+        </ol>
+      </div>
+      <p class="note">Dengan menautkan, bot berjalan di nomor WhatsApp-mu. Gunakan nomor yang kamu percaya dan pahami risikonya. Kamu bisa mencabut tautan kapan saja dari menu Perangkat tertaut.</p>
+    </section>
+  </main>
+
+  <footer>arvirmdn.botv0.1</footer>
+
+  <nav class="dock" id="dock" aria-label="Menu">
+    <a class="item" data-view="home" href="#home" draggable="false">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home
+    </a>
+    <a class="item" data-view="jadibot" href="#jadibot" draggable="false">
+      <svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>Jadi Bot
+    </a>
+  </nav>
+
+  <script src="config.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    /* ===== dock: lensa tekan-tahan + perpindahan halaman ===== */
+    const dock = $("dock");
+    const items = [...dock.querySelectorAll(".item")];
+    const order = items.map((a) => a.dataset.view);
+    const root = document.documentElement;
+
+    // salinan isi dock di dalam lensa; inilah yang diperbesar
+    const mag = document.createElement("div");
+    mag.className = "mag";
+    items.forEach((a) => {
+      const s = document.createElement("span");
+      s.className = "item";
+      s.innerHTML = a.innerHTML;
+      mag.append(s);
+    });
+    const lens = document.createElement("div");
+    lens.className = "lens";
+    lens.setAttribute("aria-hidden", "true");
+    lens.append(mag);
+    dock.append(lens);
+
+    const st = { x: 6, w: 112, k: 0 };   // nilai saat ini
+    const tg = { x: 6, w: 112, k: 0 };   // nilai tujuan
+    let held = false, raf = 0, last = 0, current = null, seq = 0;
+
+    const left = (i) => items[i].offsetLeft;
+    const activeIdx = () => Math.max(0, order.indexOf(current));
+
+    function paint() {
+      dock.style.setProperty("--x", st.x + "px");
+      dock.style.setProperty("--w", st.w + "px");
+      dock.style.setProperty("--k", st.k);
+      dock.style.setProperty("--dw", dock.clientWidth + "px");
+      dock.style.setProperty("--dh", dock.clientHeight + "px");
+    }
+    function tick(t) {
+      const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+      last = t;
+      const a = 1 - Math.exp(-dt * (held ? 16 : 12));
+      let moving = false;
+      for (const key of ["x", "w", "k"]) {
+        const d = tg[key] - st[key];
+        if (Math.abs(d) > 0.002) { st[key] += d * a; moving = true; } else st[key] = tg[key];
+      }
+      paint();
+      raf = moving ? requestAnimationFrame(tick) : 0;
+    }
+    function kick() {
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    }
+    function rest() {
+      tg.w = items[0].offsetWidth;
+      tg.x = left(activeIdx());
+      tg.k = 0;
+      kick();
+    }
+    function layout() {
+      st.w = tg.w = items[0].offsetWidth;
+      if (!held) st.x = tg.x = left(activeIdx());
+      paint();
+    }
+    function follow(clientX) {
+      const r = dock.getBoundingClientRect();
+      const px = clientX - r.left - dock.clientLeft;
+      const lo = left(0) + tg.w / 2, hi = left(items.length - 1) + tg.w / 2;
+      tg.x = Math.min(hi, Math.max(lo, px)) - tg.w / 2;
+      kick();
+    }
+
+    dock.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      held = true;
+      dock.setPointerCapture(e.pointerId);
+      tg.w = items[0].offsetWidth;
+      tg.k = 1;
+      follow(e.clientX);
+    });
+    dock.addEventListener("pointermove", (e) => { if (held) follow(e.clientX); });
+    function release(e, commit) {
+      if (!held) return;
+      held = false;
+      if (commit) {
+        const c = tg.x + tg.w / 2;
+        let best = 0, bd = Infinity;
+        items.forEach((_, i) => {
+          const d = Math.abs(left(i) + tg.w / 2 - c);
+          if (d < bd) { bd = d; best = i; }
+        });
+        if (order[best] !== current) location.hash = "#" + order[best];
+      }
+      rest();
+    }
+    dock.addEventListener("pointerup", (e) => release(e, true));
+    dock.addEventListener("pointercancel", (e) => release(e, false));
+    dock.addEventListener("contextmenu", (e) => e.preventDefault());
+    dock.addEventListener("click", (e) => {
+      e.preventDefault();
+      const a = e.target.closest("a");
+      if (a && e.detail === 0) location.hash = "#" + a.dataset.view; // navigasi keyboard
+    });
+
+    function show(name) {
+      if (name === current) return;
+      const tok = ++seq;
+      const prev = current ? $("v-" + current) : null;
+      const dir = current ? Math.sign(order.indexOf(name) - order.indexOf(current)) : 1;
+      root.style.setProperty("--dir", dir || 1);
+      current = name;
+      items.forEach((a) => {
+        const on = a.dataset.view === name;
+        a.classList.toggle("active", on);
+        if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      });
+      if (!held) rest();
+      const enter = () => {
+        if (tok !== seq) return;
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active", "enter", "leave"));
+        $("v-" + name).classList.add("active", "enter");
+        window.scrollTo(0, 0);
+      };
+      if (prev) { prev.classList.add("leave"); setTimeout(enter, 200); } else enter();
+    }
+    function route() {
+      const h = location.hash.slice(1);
+      show(order.includes(h) ? h : order[0]);
+    }
+    window.addEventListener("hashchange", route);
+    window.addEventListener("resize", layout);
+    window.addEventListener("load", layout);
+    route();
+    layout();
+
+    /* ===== form Jadi Bot ===== */
+    function normalize(raw) {
+      let n = raw.replace(/\D/g, "");
+      if (n.startsWith("0")) n = "62" + n.slice(1);
+      return n;
+    }
+    function showError(msg) {
+      $("error").textContent = msg;
+      $("error").style.display = "block";
+      $("result").style.display = "none";
+    }
+    $("go").addEventListener("click", async () => {
+      $("error").style.display = "none";
+      const number = normalize($("number").value);
+      if (number.length < 10 || number.length > 15) {
+        return showError("Nomor tidak valid. Contoh: 628123456789");
+      }
+      if (!window.BOT_API) {
+        return showError("Backend belum disambungkan. Isi BOT_API di config.js.");
+      }
+      $("go").disabled = true;
+      $("go").textContent = "Memproses...";
+      try {
+        const res = await fetch(window.BOT_API.replace(/\/$/, "") + "/jadibot", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ number }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.code) throw new Error(data.error || "Gagal mendapatkan kode.");
+        $("code").textContent = data.code;
+        $("result").style.display = "block";
+      } catch (e) {
+        showError(e.message || "Gagal terhubung ke server.");
+      } finally {
+        $("go").disabled = false;
+        $("go").textContent = "Dapatkan kode";
+      }
+    });
+  </script>
+</body>
+</html>
